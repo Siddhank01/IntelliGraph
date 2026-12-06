@@ -1,0 +1,50 @@
+# docker-compose.yml for production-graphrag
+# Neo4j stores document graph data; PostgreSQL stores conversation history.
+
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: graphrag
+      POSTGRES_USER: graphrag
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U graphrag -d graphrag"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  api:
+    build: .
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      APP_ENV: development
+      CONVERSATION_DATABASE_URL: postgresql://graphrag:${POSTGRES_PASSWORD}@postgres:5432/graphrag
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app
+      - ./storage:/app/storage
+
+  worker:
+    build: .
+    command: python workers/ingestion.py
+    env_file:
+      - .env
+    environment:
+      APP_ENV: development
+    volumes:
+      - ./storage:/app/storage
+
+volumes:
+  postgres_data:

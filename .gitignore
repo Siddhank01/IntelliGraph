@@ -1,0 +1,9 @@
+# Keep local environment files and secrets out of commits.
+.env*
+!.env.example
+storage/
+.pytest_cache/
+__pycache__/
+*.py[cod]
+node_modules/
+dist/
